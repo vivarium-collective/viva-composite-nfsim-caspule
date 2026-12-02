@@ -7,11 +7,20 @@ name = "viva-composite-nfsim-caspule"
 version = "0.1.0"
 description = "Process-bigraph composite: CASPULE bond-aware MD coupled to NFSim rule-based kinetics via an observable detector."
 requires-python = ">=3.12"
+# Runtime dependencies are only what the simulation path imports (the detector reads its rules with pyyaml), so the
+# compose-api image (docker/compose.Dockerfile) holds the package without the dashboard stack. The dashboard is the
+# `dashboard` extra.
 dependencies = [
   "process-bigraph",
   "bigraph-schema",
-  "bigraph-viz",
   "pyyaml",
+]
+
+[project.optional-dependencies]
+# The workspace dashboard (`vivarium-workbench serve`, scripts/serve.sh), reports and visualizations. A local
+# `uv sync` installs it through the default `workbench` group below.
+dashboard = [
+  "bigraph-viz",
   "jsonschema[format-nongpl]>=4.21",
   "jinja2>=3.1",
   "pypdf>=4.0",
@@ -19,15 +28,23 @@ dependencies = [
   "plotly",
   "vivarium-workbench",
 ]
-
-[project.optional-dependencies]
 cli = ["typer", "rich"]
 test = ["pytest"]
 demo = ["matplotlib", "plotly"]
-dev = ["pytest", "matplotlib", "plotly"]
+# CI installs `.[dev]` (workspace-ci.yml), which needs the workspace lint and the dashboard tooling too.
+dev = ["viva-composite-nfsim-caspule[dashboard]", "pytest"]
 
 [project.scripts]
 viva-composite-nfsim-caspule = "pbg_composite_nfsim_caspule.run:main"
+
+# `uv sync` installs default groups, not extras, so this group carries the dashboard extra into a local environment;
+# the compose image's `uv sync --no-default-groups` leaves it out. Groups are not package metadata, so
+# `pip install viva-composite-nfsim-caspule` stays lean.
+[dependency-groups]
+workbench = ["viva-composite-nfsim-caspule[dashboard]"]
+
+[tool.uv]
+default-groups = ["workbench"]
 
 [tool.setuptools.packages.find]
 include = ["pbg_composite_nfsim_caspule*"]
